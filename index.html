@@ -3,81 +3,188 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f3ff">
 <title>EmoMeter</title>
 <style>
-  body { font-family: sans-serif; text-align: center; margin: 0; padding: 20px; background: #f4f4f8; }
-  #main { display: flex; justify-content: center; align-items: center; gap: 40px; flex-wrap: wrap; }
-  #face { font-size: 120px; line-height: 1; }
-  #label { font-size: 28px; margin: 10px 0; font-weight: bold; }
-  #thermo { position: relative; width: 60px; height: 360px; }
-  #tube { position: absolute; left: 15px; top: 0; width: 30px; height: 330px; background: #ddd; border-radius: 15px 15px 0 0; overflow: hidden; border: 2px solid #555; border-bottom: none; }
-  #fill { position: absolute; bottom: 0; width: 100%; }
-  #bulb { position: absolute; left: 0; bottom: 0; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #555; box-sizing: border-box; }
-  #scale { position: relative; height: 330px; width: 130px; text-align: left; font-size: 14px; }
-  #scale div { position: absolute; transform: translateY(50%); cursor: pointer; }
-  #slider { writing-mode: vertical-lr; direction: rtl; height: 330px; }
+  * { box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: #f5f3ff;
+    color: #302b4d;
+    font-family: system-ui, sans-serif;
+    text-align: center;
+  }
+  main { width: min(100%, 420px); }
+  h1 { margin: 0 0 8px; font-size: clamp(2rem, 8vw, 2.8rem); letter-spacing: -0.04em; }
+  .hint { margin: 0; color: #6d6689; }
+  .meter { position: relative; width: min(100%, 340px); margin: 28px auto 4px; }
+  .meter svg { display: block; width: 100%; overflow: visible; touch-action: none; cursor: grab; }
+  .meter svg:active { cursor: grabbing; }
+  .meter svg:focus-visible { outline: 3px solid #6b55c8; outline-offset: 6px; border-radius: 50%; }
+  .track { fill: none; stroke: #e4dff4; stroke-width: 16; stroke-linecap: round; }
+  .progress { fill: none; stroke: url(#gradient); stroke-width: 16; stroke-linecap: round; }
+  .tick { fill: #fff; opacity: .8; pointer-events: none; }
+  .thumb { fill: #fff; stroke: #6b55c8; stroke-width: 4; }
+  #face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-bottom: 4px;
+    font-size: clamp(5rem, 25vw, 7.5rem);
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  button {
+    border: 0;
+    border-radius: 999px;
+    padding: 12px 22px;
+    background: #6b55c8;
+    color: white;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  button:hover { background: #5540b1; }
+  button:focus-visible { outline: 3px solid #302b4d; outline-offset: 3px; }
+  #status { min-height: 1.5em; margin: 12px 0 0; color: #6d6689; font-size: .9rem; }
 </style>
 </head>
 <body>
-<h1>EmoMeter</h1>
-<div id="main">
-  <div>
+<main>
+  <h1>EmoMeter</h1>
+  <p class="hint">Drag the circle to set your mood.</p>
+  <div class="meter">
+    <svg id="slider" viewBox="0 0 320 320" role="slider" tabindex="0"
+      aria-label="Mood" aria-valuemin="0" aria-valuemax="7" aria-orientation="horizontal">
+      <defs>
+        <linearGradient id="gradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f8b65b"/>
+          <stop offset=".5" stop-color="#9d8ae6"/>
+          <stop offset="1" stop-color="#e77d89"/>
+        </linearGradient>
+      </defs>
+      <path class="track" d="M 75.147 244.853 A 120 120 0 1 1 244.853 244.853"/>
+      <path id="progress" class="progress" d="M 75.147 244.853 A 120 120 0 1 1 244.853 244.853" pathLength="100"/>
+      <g id="ticks"></g>
+      <circle id="thumb" class="thumb" r="13"/>
+    </svg>
     <div id="face" aria-hidden="true"></div>
-    <div id="label" aria-live="polite"></div>
   </div>
-  <div id="thermo">
-    <div id="tube"><div id="fill"></div></div>
-    <div id="bulb"></div>
-  </div>
-  <input id="slider" type="range" min="0" max="100" step="1" value="50" aria-label="Emotion level" orient="vertical">
-  <div id="scale"></div>
-</div>
+  <button id="share" type="button">Copy link</button>
+  <p id="status" role="status"></p>
+</main>
 <script>
-// Ordered from most negative (bottom) to most positive (top)
-const emotions = [
-  { name: "furious",       face: "🤬", color: [139, 0, 0] },
-  { name: "angry",         face: "😠", color: [220, 40, 30] },
-  { name: "inconsolable",  face: "😭", color: [40, 60, 130] },
-  { name: "depressed",     face: "😞", color: [70, 90, 140] },
-  { name: "sad",           face: "😢", color: [80, 130, 200] },
-  { name: "disappointed",  face: "😕", color: [140, 160, 190] },
-  { name: "grateful",      face: "🙏", color: [240, 190, 80] },
-  { name: "happy",         face: "😄", color: [255, 215, 0] },
-  { name: "in love",       face: "😍", color: [255, 105, 180] },
-  { name: "ecstatic",      face: "🤩", color: [255, 140, 0] }
+const moods = [
+  { name: "Ecstatic", face: "🤩" },
+  { name: "Happy", face: "😄" },
+  { name: "Neutral", face: "😐" },
+  { name: "Unhappy", face: "😕" },
+  { name: "Sad", face: "😞" },
+  { name: "Crying", face: "😭" },
+  { name: "Angry", face: "😠" },
+  { name: "Furious", face: "🤬" }
 ];
-const last = emotions.length - 1;
 const slider = document.getElementById("slider");
-const fill = document.getElementById("fill");
-const bulb = document.getElementById("bulb");
 const face = document.getElementById("face");
-const label = document.getElementById("label");
-const scale = document.getElementById("scale");
+const thumb = document.getElementById("thumb");
+const progress = document.getElementById("progress");
+const status = document.getElementById("status");
+const storageKey = "emometer-mood";
+const last = moods.length - 1;
 
-emotions.forEach((e, i) => {
-  const d = document.createElement("div");
-  d.textContent = e.name;
-  d.style.bottom = (i / last * 100) + "%";
-  d.onclick = () => { slider.value = i / last * 100; update(); };
-  scale.appendChild(d);
-});
+function parseMood(value) {
+  return value !== null && /^[0-7]$/.test(value) ? Number(value) : null;
+}
+
+function pointFor(value) {
+  const angle = (135 + value / last * 270) * Math.PI / 180;
+  return { x: 160 + 120 * Math.cos(angle), y: 160 + 120 * Math.sin(angle) };
+}
+
+for (let i = 0; i <= last; i++) {
+  const point = pointFor(i);
+  const tick = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  tick.setAttribute("cx", point.x);
+  tick.setAttribute("cy", point.y);
+  tick.setAttribute("r", "2.5");
+  tick.setAttribute("class", "tick");
+  document.getElementById("ticks").appendChild(tick);
+}
+
+let savedMood = null;
+try {
+  savedMood = parseMood(localStorage.getItem(storageKey));
+} catch (error) {
+  status.textContent = "Your browser couldn't save your setting. Keep the link to return to it.";
+}
+const url = new URL(window.location.href);
+const sharedMood = parseMood(url.searchParams.get("mood"));
+let value = sharedMood ?? savedMood ?? 2;
 
 function update() {
-  const v = Number(slider.value);
-  const pos = v / 100 * last;
-  const lo = Math.floor(pos), hi = Math.min(lo + 1, last);
-  const t = pos - lo;
-  const rgb = emotions[lo].color.map((c, k) => Math.round(c + (emotions[hi].color[k] - c) * t));
-  const color = `rgb(${rgb.join(",")})`;
-  const near = emotions[Math.round(pos)];
-  fill.style.height = v + "%";
-  fill.style.background = color;
-  bulb.style.background = color;
-  face.textContent = near.face;
-  if (t < 0.15 || t > 0.85) label.textContent = near.name;
-  else label.textContent = `between ${emotions[lo].name} and ${emotions[hi].name}`;
+  const mood = moods[value];
+  const point = pointFor(value);
+  face.textContent = mood.face;
+  thumb.setAttribute("cx", point.x);
+  thumb.setAttribute("cy", point.y);
+  progress.style.strokeDasharray = `${value / last * 100} 100`;
+  slider.setAttribute("aria-valuenow", value);
+  slider.setAttribute("aria-valuetext", mood.name);
+
+  const currentUrl = new URL(window.location.href);
+  currentUrl.searchParams.set("mood", value);
+  history.replaceState(null, "", currentUrl);
+  try {
+    localStorage.setItem(storageKey, String(value));
+  } catch (error) {
+    status.textContent = "Your browser couldn't save your setting. Keep the link to return to it.";
+  }
 }
-slider.addEventListener("input", update);
+
+function setFromPointer(event) {
+  const rect = slider.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width * 320 - 160;
+  const y = (event.clientY - rect.top) / rect.height * 320 - 160;
+  let angle = (Math.atan2(y, x) * 180 / Math.PI - 135 + 360) % 360;
+  if (angle > 270) angle = angle < 315 ? 270 : 0;
+  value = Math.round(angle / 270 * last);
+  update();
+}
+
+slider.addEventListener("pointerdown", event => {
+  const rect = slider.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width * 320 - 160;
+  const y = (event.clientY - rect.top) / rect.height * 320 - 160;
+  if (Math.abs(Math.hypot(x, y) - 120) > 30) return;
+  slider.setPointerCapture(event.pointerId);
+  setFromPointer(event);
+});
+slider.addEventListener("pointermove", event => {
+  if (slider.hasPointerCapture(event.pointerId)) setFromPointer(event);
+});
+slider.addEventListener("keydown", event => {
+  if (event.key === "ArrowRight" || event.key === "ArrowUp") value = Math.min(last, value + 1);
+  else if (event.key === "ArrowLeft" || event.key === "ArrowDown") value = Math.max(0, value - 1);
+  else if (event.key === "Home") value = 0;
+  else if (event.key === "End") value = last;
+  else return;
+  event.preventDefault();
+  update();
+});
+document.getElementById("share").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    status.textContent = "Link copied!";
+  } catch (error) {
+    status.textContent = "Couldn't copy the link. Copy it from your address bar instead.";
+  }
+});
 update();
 </script>
 </body>
