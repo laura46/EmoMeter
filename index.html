@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EmoMeter</title>
+<style>
+  body { font-family: sans-serif; text-align: center; margin: 0; padding: 20px; background: #f4f4f8; }
+  #main { display: flex; justify-content: center; align-items: center; gap: 40px; flex-wrap: wrap; }
+  #face { font-size: 120px; line-height: 1; }
+  #label { font-size: 28px; margin: 10px 0; font-weight: bold; }
+  #thermo { position: relative; width: 60px; height: 360px; }
+  #tube { position: absolute; left: 15px; top: 0; width: 30px; height: 330px; background: #ddd; border-radius: 15px 15px 0 0; overflow: hidden; border: 2px solid #555; border-bottom: none; }
+  #fill { position: absolute; bottom: 0; width: 100%; }
+  #bulb { position: absolute; left: 0; bottom: 0; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #555; box-sizing: border-box; }
+  #scale { position: relative; height: 330px; width: 130px; text-align: left; font-size: 14px; }
+  #scale div { position: absolute; transform: translateY(50%); cursor: pointer; }
+  #slider { writing-mode: vertical-lr; direction: rtl; height: 330px; }
+</style>
+</head>
+<body>
+<h1>EmoMeter</h1>
+<div id="main">
+  <div>
+    <div id="face" aria-hidden="true"></div>
+    <div id="label" aria-live="polite"></div>
+  </div>
+  <div id="thermo">
+    <div id="tube"><div id="fill"></div></div>
+    <div id="bulb"></div>
+  </div>
+  <input id="slider" type="range" min="0" max="100" step="1" value="50" aria-label="Emotion level" orient="vertical">
+  <div id="scale"></div>
+</div>
+<script>
+// Ordered from most negative (bottom) to most positive (top)
+const emotions = [
+  { name: "furious",       face: "🤬", color: [139, 0, 0] },
+  { name: "angry",         face: "😠", color: [220, 40, 30] },
+  { name: "inconsolable",  face: "😭", color: [40, 60, 130] },
+  { name: "depressed",     face: "😞", color: [70, 90, 140] },
+  { name: "sad",           face: "😢", color: [80, 130, 200] },
+  { name: "disappointed",  face: "😕", color: [140, 160, 190] },
+  { name: "grateful",      face: "🙏", color: [240, 190, 80] },
+  { name: "happy",         face: "😄", color: [255, 215, 0] },
+  { name: "in love",       face: "😍", color: [255, 105, 180] },
+  { name: "ecstatic",      face: "🤩", color: [255, 140, 0] }
+];
+const last = emotions.length - 1;
+const slider = document.getElementById("slider");
+const fill = document.getElementById("fill");
+const bulb = document.getElementById("bulb");
+const face = document.getElementById("face");
+const label = document.getElementById("label");
+const scale = document.getElementById("scale");
+
+emotions.forEach((e, i) => {
+  const d = document.createElement("div");
+  d.textContent = e.name;
+  d.style.bottom = (i / last * 100) + "%";
+  d.onclick = () => { slider.value = i / last * 100; update(); };
+  scale.appendChild(d);
+});
+
+function update() {
+  const v = Number(slider.value);
+  const pos = v / 100 * last;
+  const lo = Math.floor(pos), hi = Math.min(lo + 1, last);
+  const t = pos - lo;
+  const rgb = emotions[lo].color.map((c, k) => Math.round(c + (emotions[hi].color[k] - c) * t));
+  const color = `rgb(${rgb.join(",")})`;
+  const near = emotions[Math.round(pos)];
+  fill.style.height = v + "%";
+  fill.style.background = color;
+  bulb.style.background = color;
+  face.textContent = near.face;
+  if (t < 0.15 || t > 0.85) label.textContent = near.name;
+  else label.textContent = `between ${emotions[lo].name} and ${emotions[hi].name}`;
+}
+slider.addEventListener("input", update);
+update();
+</script>
+</body>
+</html>
